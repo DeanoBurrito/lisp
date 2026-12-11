@@ -4,6 +4,7 @@
 
 namespace Npl
 {
+    size_t GetMaxHhdmSize();
     bool LoadKernel();
     void ExecuteKernel();
     void GetKernelBases(uint64_t* phys, uint64_t* virt);

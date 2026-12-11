@@ -46,9 +46,6 @@ namespace Npl
                 FillLbpString(&resp->name, "LISP m68k loader");
                 FillLbpString(&resp->version, "2");
 
-                resp->name += HhdmBase;
-                resp->version += HhdmBase;
-
                 req->response = resp;
             }
         },
@@ -186,9 +183,9 @@ extern "C"
             NPL_LOG("UART enabled, mapped at %p\r\n", uart.ptr);
         }
 #endif
-        InitMemoryManager();
+        InitMemoryManager(GetMaxHhdmSize());
 
-        const size_t hhdmLimit = HhdmLimit();
+        const size_t hhdmLimit = GetCurrentHhdmLength();
         for (size_t i = PageSize; i < hhdmLimit; i += PageSize)
         {
             if (!MapMemory(PageSize, i, i))

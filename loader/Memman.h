@@ -16,9 +16,9 @@ namespace Npl
         Reserved,
     };
 
-    void InitMemoryManager();
+    void InitMemoryManager(size_t physLimit);
     void EnableMmu();
-    size_t HhdmLimit();
+    size_t GetCurrentHhdmLength();
     size_t GenerateLbpMemoryMap(void* store, size_t count);
 
     uintptr_t AllocPages(size_t count, MemoryType type = MemoryType::Reclaimable);

@@ -47,13 +47,15 @@ namespace Npl
         return block;
     }
 
-    static void ReservePhysicalRange(uintptr_t base, size_t top, MemoryType type)
+    static void ReservePhysicalRange(uintptr_t base, size_t top,
+        MemoryType type)
     {
         base = sl::AlignDown(base, PageSize);
         top = sl::AlignUp(top, PageSize);
-        NPL_LOG("Physical range reserved: 0x%tx->0x%zx (0x%zx bytes).\r\n", base, top, top - base);
+        NPL_LOG("Physical range reserved: 0x%tx->0x%zx (0x%zx bytes).\r\n",
+            base, top, top - base);
 
-        for (MemoryBlock* scan = physList.Begin(); scan != nullptr; scan = scan->next)
+        for (auto* scan = physList.Begin(); scan != nullptr; scan = scan->next)
         {
             if (scan->type != MemoryType::Usable)
                 continue; //we only care about reserving usable memory
@@ -135,15 +137,18 @@ namespace Npl
             *pte |= PteWrite;
     }
 
-    void InitMemoryManager()
+    void InitMemoryManager(size_t physLimit)
     {
         freeHeadersUsed = 0;
+        physLimit = sl::AlignDown(physLimit, PageSize);
+        NPL_LOG("HHDM limit: 0x%tx\r\n.", physLimit);
 
         //create a map of physical memory
         sl::CNativePtr chunkScan = FindBootInfoTag(BootInfoType::MemChunk);
         while (chunkScan.ptr != nullptr)
         {
-            auto chunk = chunkScan.Offset(sizeof(BootInfoTag)).As<BootInfoMemChunk>();
+            auto chunk = chunkScan.Offset(sizeof(BootInfoTag)).As<
+                BootInfoMemChunk>();
             uintptr_t base = chunk->addr;
             size_t length = chunk->size;
 
@@ -153,6 +158,12 @@ namespace Npl
                 length -= sl::Min(length, PageSize);
             }
 
+            //technically not within spec, but in case there is ram above the
+            //hhdm limit: dont map that ram.
+            length = sl::Min(length, physLimit - base);
+            if (base >= physLimit)
+                length = 0;
+
             if (length != 0)
             {
                 MemoryBlock* header = AllocMemoryBlock();
@@ -160,7 +171,9 @@ namespace Npl
                 header->base = base;
                 header->length = length;
                 physList.PushBack(header);
-                NPL_LOG("Usable memory chunk: 0x%tx->0x%zx (0x%zx bytes).\r\n", base, length, length - base);
+
+                NPL_LOG("Usable memory chunk: 0x%tx->0x%zx (0x%zx bytes).\r\n",
+                    base, length, length - base);
             }
 
             chunkScan = chunkScan.Offset(chunkScan.As<BootInfoTag>()->size);
@@ -172,7 +185,8 @@ namespace Npl
         GetBootInfoBounds(&bootInfoBase, &bootInfoTop);
         if (sl::AlignUp(bootInfoTop, PageSize) > physLimit)
         {
-            NPL_LOG("BootInfo (top=0x%tx) is above HHDM limit.", bootInfoTop);
+            NPL_LOG("BootInfo (top=0x%tx) is above HHDM limit.\r\n",
+                bootInfoTop);
             Panic(PanicReason::HhdmTooSmall);
         }
 
@@ -182,10 +196,21 @@ namespace Npl
             ReservePhysicalRange(loaderBase, loaderTop, MemoryType::Reclaimable);
         ReservePhysicalRange(bootInfoBase, bootInfoTop, MemoryType::Reserved);
 
-        if (auto initrdPtr = FindBootInfoTag(BootInfoType::InitRd); initrdPtr.ptr != nullptr)
+        auto initrdPtr = FindBootInfoTag(BootInfoType::InitRd);
+        if (initrdPtr.ptr != nullptr)
         {
-            auto desc = initrdPtr.Offset(sizeof(BootInfoTag)).As<BootInfoMemChunk>();
-            ReservePhysicalRange(desc->addr, desc->addr + desc->size, MemoryType::KernelModules);
+            auto desc = initrdPtr.Offset(sizeof(BootInfoTag)).As<
+                BootInfoMemChunk>();
+
+            const auto top = sl::AlignUp(desc->addr + desc->size, PageSize);
+            if (top > physLimit)
+            {
+                NPL_LOG("Initrd is outside of HHDM bounds.\r\n");
+                Panic(PanicReason::HhdmTooSmall);
+            }
+
+            ReservePhysicalRange(desc->addr, desc->addr + desc->size,
+                MemoryType::KernelModules);
         }
 
         ptRoot = AllocPages(1);
@@ -197,15 +222,17 @@ namespace Npl
     void EnableMmu()
     {
         asm("movec %0, %%srp" :: "d"(ptRoot));
-        asm("movec %0, %%dtt0" :: "d"(0)); //we dont use the transparent translation regs
-        asm("movec %0, %%dtt1" :: "d"(0)); //so clear them, make sure they dont interfere.
+
+        asm("movec %0, %%dtt0" :: "d"(0)); //clear transparent translation regs
+        asm("movec %0, %%dtt1" :: "d"(0)); //since we dont use them.
         asm("movec %0, %%itt0" :: "d"(0));
         asm("movec %0, %%itt1" :: "d"(0));
 
-        asm("movec %0, %%tcr" :: "d"(1 << 15)); //set bit 15 to enable translation
+        //set bit 15 to enable translation.
+        asm("movec %0, %%tcr" :: "d"(1 << 15));
     }
     
-    size_t HhdmLimit()
+    size_t GetCurrentHhdmLength()
     {
         return physList.Back().base + physList.Back().length;
     }
@@ -251,7 +278,7 @@ namespace Npl
         const size_t length = count * PageSize;
 
         MemoryBlock* firstUsable = nullptr;
-        for (MemoryBlock* scan = physList.Begin(); scan != nullptr; scan = scan->next)
+        for (auto* scan = physList.Begin(); scan != nullptr; scan = scan->next)
         {
             if (firstUsable == nullptr && scan->type == MemoryType::Usable)
                 firstUsable = scan;
@@ -262,11 +289,13 @@ namespace Npl
                 || scan->next->type != MemoryType::Usable || scan->length < length)
                 continue;
 
-            //we found a pair of regions ([reclaimable][usable]), move memory from usable to reclaimable
+            //we found a pair of regions ([reclaimable][usable]), move memory
+            //from usable to reclaimable
             const uintptr_t found = scan->base + scan->length;
             scan->length += length;
             scan->next->length -= length;
             scan->next->base += length;
+
             return found;
         }
 
@@ -275,7 +304,8 @@ namespace Npl
 
         //no nicely arranged regions found, make one
         const uintptr_t found = firstUsable->base;
-        ReservePhysicalRange(firstUsable->base, firstUsable->base + length, type);
+        ReservePhysicalRange(firstUsable->base, firstUsable->base + length,
+            type);
         return found;
     }
 
@@ -293,12 +323,15 @@ namespace Npl
     {
         const uintptr_t top = sl::AlignUp(vaddr + length, PageSize);
         const size_t addend = vaddr % PageSize;
+
         vaddr = sl::AlignDown(vaddr, PageSize);
         length = top - vaddr;
 
         for (size_t i = 0; i < length; i += PageSize)
         {
-            const uintptr_t mappedPaddr = (paddr == 0 ? AllocPages(1) : paddr + i);
+            uintptr_t mappedPaddr = paddr + i;
+            if (paddr == 0)
+                mappedPaddr = AllocPages(1);
             if (mappedPaddr == 0)
                 return nullptr;
 
