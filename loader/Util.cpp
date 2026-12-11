@@ -5,7 +5,7 @@
 #define NANOPRINTF_USE_FIELD_WIDTH_FORMAT_SPECIFIERS 1
 #define NANOPRINTF_USE_PRECISION_FORMAT_SPECIFIERS 1
 #define NANOPRINTF_USE_FLOAT_FORMAT_SPECIFIERS 0
-#define NANOPRINTF_USE_LARGE_FORMAT_SPECIFIERS 0
+#define NANOPRINTF_USE_LARGE_FORMAT_SPECIFIERS 1
 #define NANOPRINTF_USE_BINARY_FORMAT_SPECIFIERS 0
 #define NANOPRINTF_USE_WRITEBACK_FORMAT_SPECIFIERS 0
 
@@ -82,4 +82,55 @@ namespace Npl
             uart.Write<uint32_t>(c); //registers are 32-bits wide
     }
 #endif
+}
+
+static uint64_t DivMod64(uint64_t n, uint64_t d, uint64_t* rem)
+{
+    //fast path: 68k cpus can do 32-bit division in hardware.
+    if ((n >> 32) == 0 && (d >> 32) == 0 && d != 0)
+    {
+        const uint32_t n32 = static_cast<uint32_t>(n);
+        const uint32_t d32 = static_cast<uint32_t>(d);
+        if (rem != nullptr)
+            *rem = n32 % d32;
+        return n32 / d32;
+    }
+
+    //slow path: no hardware support for these, do it via long division.
+    uint64_t q = 0;
+    uint64_t r = 0;
+    for (size_t i = 0; i < 64; i++)
+    {
+        r = (r << 1) | (n >> 63);
+        n <<= 1;
+        q <<= 1;
+
+        if (r >= d)
+        {
+            r -= d;
+            q |= 1;
+        }
+    }
+
+    if (rem != nullptr)
+        *rem = r;
+
+    return q;
+}
+
+extern "C"
+{
+    //these are needed by nanoprintf's large format specifiers, and I dont want
+    //require linking (or having built!) libgcc/compiler_rt.
+    uint64_t __udivdi3(uint64_t n, uint64_t d)
+    {
+        return DivMod64(n, d, nullptr);
+    }
+
+    uint64_t __umoddi3(uint64_t n, uint64_t d)
+    {
+        uint64_t rem;
+        DivMod64(n, d, &rem);
+        return rem;
+    }
 }
