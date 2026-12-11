@@ -71,6 +71,7 @@ namespace sl
     {
         switch (type)
         {
+        case R_68K_32: return { .value = s + a, .length = 4, .usedSymbol = true };
         case R_68K_GLOB_DAT: return { .value = s, .length = 4, .usedSymbol = true };
         case R_68K_JMP_SLOT: return { .value = s, .length = 4, .usedSymbol = true };
         case R_68K_RELATIVE: return { .value = b + a, .length = 4, .usedSymbol = false };
