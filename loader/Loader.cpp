@@ -276,7 +276,7 @@ namespace Npl
             if (zeroes != 0)
                 sl::memset(sl::NativePtr(dest).Offset(phdr.p_filesz).ptr, 0, zeroes);
 
-            NPL_LOG("Segment %u loaded at %p, 0x%x bytes, 0x%x zeroes appended.\r\n", i,
+            NPL_LOG("Segment %zu loaded at %p, 0x%x bytes, 0x%zx zeroes appended.\r\n", i,
                 dest, phdr.p_filesz, zeroes);
         }
         

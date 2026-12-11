@@ -74,7 +74,7 @@ namespace Npl
                     scan->length = scanTop - scan->base;
                 }
             }
-            else if (top > scanTop) //reserved overlaps end of scan
+            else if (top >= scanTop) //reserved overlaps end of scan
                 scan->length = base - scan->base;
             else //reserved is in the middle of scan
             {
@@ -141,7 +141,7 @@ namespace Npl
     {
         freeHeadersUsed = 0;
         physLimit = sl::AlignDown(physLimit, PageSize);
-        NPL_LOG("HHDM limit: 0x%tx\r\n.", physLimit);
+        NPL_LOG("HHDM limit: 0x%tx.\r\n", physLimit);
 
         //create a map of physical memory
         sl::CNativePtr chunkScan = FindBootInfoTag(BootInfoType::MemChunk);
@@ -241,7 +241,10 @@ namespace Npl
     {
         size_t accum = 0;
         for (auto it = physList.Begin(); it != physList.End(); it = it->next)
-            accum++;
+        {
+            if (it->length != 0)
+                accum++;
+        }
 
         if (store == nullptr || accum > count)
             return accum;
@@ -249,6 +252,9 @@ namespace Npl
         auto entries = static_cast<limine_memmap_entry*>(store);
         for (auto it = physList.Begin(); it != physList.End(); it = it->next)
         {
+            if (it->length == 0)
+                continue;
+
             limine_memmap_entry* entry = entries++;
             entry->base = it->base;
             entry->length = it->length;
