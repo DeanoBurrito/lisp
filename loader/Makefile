@@ -1,5 +1,6 @@
-LOADER_CXX_FLAGS = -Wall -Wextra -fstack-protector-strong -ffreestanding -std=c++17 \
-	-fno-rtti -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables -g \
+LOADER_CXX_FLAGS = -Wall -Wextra -fstack-protector-strong -ffreestanding \
+	-std=c++17 -fno-rtti -fno-exceptions -fno-unwind-tables \
+	-fno-asynchronous-unwind-tables -g -fno-pic -fno-pie \
 	-m68040 -I. -I../lib -I../thirdparty \
 	-DNPL_ENABLE_LOGGING
 LOADER_LD_FLAGS = -nostdlib -static --no-dynamic-linker
@@ -17,7 +18,8 @@ all: $(LOADER_FULL_FILEPATH)
 
 $(LOADER_FULL_FILEPATH): $(OBJS) $(LD_SCRIPT)
 	@printf "Linking ...\r\n"
-	$(X_LD_BIN) $(OBJS) $(LOADER_LD_FLAGS) -T $(LD_SCRIPT) -o $(LOADER_FULL_FILEPATH)
+	$(X_LD_BIN) $(OBJS) $(LOADER_LD_FLAGS) -T $(LD_SCRIPT) \
+		-o $(LOADER_FULL_FILEPATH)
 	@printf "Done.\r\n"
 
 .PHONY: clean
