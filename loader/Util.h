@@ -25,6 +25,7 @@ namespace Npl
         BadLbpRevision = 6,
         DeleteCalled = 7,
         KernelLoadFailure = 8,
+        HhdmTooSmall = 9,
     };
 
     enum class BootInfoType : uint16_t
@@ -61,6 +62,7 @@ namespace Npl
 
     void Panic(PanicReason reason);
     sl::CNativePtr FindBootInfoTag(BootInfoType type, sl::CNativePtr begin = nullptr);
+    void GetBootInfoBounds(uintptr_t* base, uintptr_t* top);
 
 #ifdef NPL_ENABLE_LOGGING
     extern sl::NativePtr uart;

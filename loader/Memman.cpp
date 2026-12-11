@@ -167,9 +167,20 @@ namespace Npl
             chunkScan = FindBootInfoTag(BootInfoType::MemChunk, chunkScan);
         }
 
+        uintptr_t bootInfoBase;
+        uintptr_t bootInfoTop;
+        GetBootInfoBounds(&bootInfoBase, &bootInfoTop);
+        if (sl::AlignUp(bootInfoTop, PageSize) > physLimit)
+        {
+            NPL_LOG("BootInfo (top=0x%tx) is above HHDM limit.", bootInfoTop);
+            Panic(PanicReason::HhdmTooSmall);
+        }
+
         const uintptr_t loaderBase = (uintptr_t)LOADER_BLOB_BEGIN;
-        const uintptr_t loaderTop = (uintptr_t)LOADER_BLOB_END;
-        ReservePhysicalRange(loaderBase, loaderTop, MemoryType::Reclaimable);
+        const uintptr_t loaderTop = sl::AlignDown(bootInfoBase, PageSize);
+        if (loaderTop > loaderBase)
+            ReservePhysicalRange(loaderBase, loaderTop, MemoryType::Reclaimable);
+        ReservePhysicalRange(bootInfoBase, bootInfoTop, MemoryType::Reserved);
 
         if (auto initrdPtr = FindBootInfoTag(BootInfoType::InitRd); initrdPtr.ptr != nullptr)
         {
@@ -225,6 +236,9 @@ namespace Npl
                 break;
             case MemoryType::KernelModules:
                 entry->type = LIMINE_MEMMAP_KERNEL_AND_MODULES;
+                break;
+            case MemoryType::Reserved:
+                entry->type = LIMINE_MEMMAP_RESERVED;
                 break;
             }
         }

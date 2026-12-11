@@ -13,6 +13,7 @@ namespace Npl
         Usable,
         Reclaimable,
         KernelModules,
+        Reserved,
     };
 
     void InitMemoryManager();
