@@ -183,6 +183,15 @@ extern "C"
             NPL_LOG("UART enabled, mapped at %p\r\n", uart.ptr);
         }
 #endif
+
+        //sanity check that we can actually load the kernel at all,
+        //plus set the bounds for how large the hhdm can be (below).
+        if (!ProbeKernel())
+        {
+            NPL_LOG("Kernel image is not loadable!\r\n");
+            Panic(PanicReason::KernelLoadFailure);
+        }
+
         InitMemoryManager(GetMaxHhdmSize());
 
         const size_t hhdmLimit = GetCurrentHhdmLength();

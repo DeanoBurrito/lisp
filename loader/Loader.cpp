@@ -54,7 +54,7 @@ namespace Npl
     static void SetKernelSlide()
     {
         kernelSlide = 0; //TODO: KASLR
-        NPL_LOG("Setting kernel slide: %u, effective load window 0x%x->0x%x\r\n", 
+        NPL_LOG("Setting kernel slide: %tu, effective load window 0x%tx->0x%tx\r\n", 
             kernelSlide, kernelBase + kernelSlide, kernelTop + kernelSlide);
     }
 
@@ -189,17 +189,17 @@ namespace Npl
 
         if (failedCount != 0)
         {
-            NPL_LOG("Kernel relocations done: %u/%u failed.", failedCount, relCount + relaCount + pltCount);
+            NPL_LOG("Kernel relocations done: %zu/%zu failed.", failedCount, relCount + relaCount + pltCount);
             return false;
         }
 
-        NPL_LOG("Kernel relocations done: rel=%u, rela=%u, plt=%u\r\n", relCount, relaCount, pltCount);
+        NPL_LOG("Kernel relocations done: rel=%zu, rela=%zu, plt=%zu\r\n", relCount, relaCount, pltCount);
         return true;
     }
 
-    bool LoadKernel()
+    bool ProbeKernel()
     {
-        NPL_LOG("Loading kernel ...\r\n");
+        NPL_LOG("Probing kernel ...\r\n");
         if (!IsKernelValid())
         {
             NPL_LOG("Aborting load: kernel image invalid.\r\n");
@@ -211,7 +211,6 @@ namespace Npl
         sl::CNativePtr blob(KERNEL_BLOB_BEGIN);
         auto ehdr = blob.As<sl::Elf_Ehdr>();
 
-        //gather some initial info about memory required for the kernel
         const size_t phdrCount = ehdr->e_phnum;
         auto phdrs = blob.Offset(ehdr->e_phoff).As<sl::Elf_Phdr>();
         for (size_t i = 0; i < phdrCount; i++)
@@ -224,7 +223,7 @@ namespace Npl
             if (phdrs[i].p_vaddr + phdrs[i].p_memsz > kernelTop)
                 kernelTop = phdrs[i].p_vaddr + phdrs[i].p_memsz;
         }
-        NPL_LOG("Kernel image requests load window: 0x%x->0x%x\r\n", kernelBase, kernelTop);
+        NPL_LOG("Kernel image requests load window: 0x%tx->0x%tx\r\n", kernelBase, kernelTop);
 
         if (kernelBase < 0x8000'0000 || kernelTop < kernelBase)
         {
@@ -234,6 +233,27 @@ namespace Npl
 
         SetKernelSlide();
 
+        return true;
+    }
+
+    size_t GetMaxHhdmSize()
+    {
+        const size_t imageSize = sl::AlignUp(kernelTop - kernelBase, PageSize);
+        const size_t hardLimit = 0x8000'0000 - imageSize;
+        const size_t belowKernel = sl::AlignDown(kernelBase + kernelSlide, PageSize) - HhdmBase;
+
+        return sl::Min(hardLimit, belowKernel);
+    }
+
+    bool LoadKernel()
+    {
+        NPL_LOG("Loading kernel ...\r\n");
+
+        sl::CNativePtr blob(KERNEL_BLOB_BEGIN);
+        auto ehdr = blob.As<sl::Elf_Ehdr>();
+        const size_t phdrCount = ehdr->e_phnum;
+        auto phdrs = blob.Offset(ehdr->e_phoff).As<sl::Elf_Phdr>();
+
         kernelPhysBase = []()
         {
             const size_t allocSize = sl::AlignUp(kernelTop, PageSize) - sl::AlignDown(kernelBase, PageSize);
@@ -241,7 +261,7 @@ namespace Npl
         }();
         if (kernelPhysBase == 0)
             Panic(PanicReason::LoadAllocFailure);
-        NPL_LOG("Kernel physical base: 0x%x\r\n", kernelPhysBase);
+        NPL_LOG("Kernel physical base: 0x%tx\r\n", kernelPhysBase);
 
         sl::NativePtr slate = MapMemory(kernelTop - kernelBase, kernelBase + kernelSlide, kernelPhysBase);
         for (size_t i = 0; i < phdrCount; i++)

@@ -1,9 +1,11 @@
 #pragma once
 
 #include <stdint.h>
+#include <stddef.h>
 
 namespace Npl
 {
+    bool ProbeKernel();
     size_t GetMaxHhdmSize();
     bool LoadKernel();
     void ExecuteKernel();
