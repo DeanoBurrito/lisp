@@ -346,16 +346,6 @@ namespace Npl
 
         return reinterpret_cast<void*>(vaddr + addend);
     }
-
-    uintptr_t GetMap(uintptr_t vaddr)
-    {
-        uint32_t mmusr = 0;
-        asm("ptestw (%1); movec %%mmusr, %0" : "=d"(mmusr) : "a"(vaddr));
-
-        if (mmusr & PteResident)
-            return (mmusr & ~0xFFF) | (vaddr & 0xFFF);
-        return 0;
-    }
 }
 
 void* operator new(size_t size)
