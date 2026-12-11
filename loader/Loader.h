@@ -8,6 +8,7 @@ namespace Npl
     bool ProbeKernel();
     size_t GetMaxHhdmSize();
     bool LoadKernel();
+    void HandleBaseRevision();
     void ExecuteKernel();
     void GetKernelBases(uint64_t* phys, uint64_t* virt);
 

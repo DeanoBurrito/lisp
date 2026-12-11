@@ -215,6 +215,7 @@ extern "C"
             NPL_LOG("Failed to load kernel, the system must be manually reset.");
             Panic(PanicReason::KernelLoadFailure);
         }
+        HandleBaseRevision();
 
         //memory map request gets special treatment: we want to handle it last since we
         //may modify the memory map while handling other responses.

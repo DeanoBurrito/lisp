@@ -30,6 +30,15 @@ namespace Npl
     uintptr_t kernelTop;
     uintptr_t kernelSlide;
 
+    constexpr size_t SupportedBaseRevision = 2;
+
+    namespace LimineMagic
+    {
+        constexpr LIMINE_BASE_REVISION(0)
+        constexpr LIMINE_REQUESTS_START_MARKER
+        constexpr LIMINE_REQUESTS_END_MARKER
+    }
+
     static bool IsKernelValid()
     {
         sl::CNativePtr blob(KERNEL_BLOB_BEGIN);
@@ -197,6 +206,18 @@ namespace Npl
         return true;
     }
 
+    static uint64_t* FindInKernel(const uint64_t* pattern, size_t count, uintptr_t begin, uintptr_t end)
+    {
+        const size_t patternSize = count * sizeof(uint64_t);
+        for (uintptr_t scan = sl::AlignUp(begin, 8); scan + patternSize <= end; scan += 8)
+        {
+            if (sl::memcmp(reinterpret_cast<const void*>(scan), pattern, patternSize) == 0)
+                return reinterpret_cast<uint64_t*>(scan);
+        }
+
+        return nullptr;
+    }
+
     bool ProbeKernel()
     {
         NPL_LOG("Probing kernel ...\r\n");
@@ -283,6 +304,55 @@ namespace Npl
         return DoKernelRelocations(blob);
     }
 
+    void HandleBaseRevision()
+    {
+        const uintptr_t begin = kernelBase + kernelSlide;
+        const uintptr_t end = kernelTop + kernelSlide;
+
+        //find and handle base revision.
+        uint64_t* tag = FindInKernel(LimineMagic::limine_base_revision, 2,
+            begin, end);
+        if (tag != nullptr && reinterpret_cast<uintptr_t>(tag + 3) > end)
+            tag = nullptr;
+
+        if (tag == nullptr)
+            NPL_LOG("No base revision tag found, assuming 0.\r\n");
+        else if (tag[2] <= SupportedBaseRevision)
+        {
+            NPL_LOG("Kernel requested base revision %u, supported.\r\n",
+                (unsigned)tag[2]);
+            tag[2] = 0;
+        }
+        else
+        {
+            NPL_LOG("Kernel requested unsupported base revision %u (max is %u)."
+                "\r\n", (unsigned)tag[2], (unsigned)SupportedBaseRevision);
+        }
+
+        //find and honour request delimiters.
+        requestsBegin = begin;
+        requestsEnd = end;
+
+        constexpr auto& startMarker = LimineMagic::limine_requests_start_marker;
+        constexpr auto& endMarker = LimineMagic::limine_requests_end_marker;
+        const size_t startMarkerCount = sizeof(startMarker) / sizeof(uint64_t);
+        const size_t endMarkerCount = sizeof(endMarker) / sizeof(uint64_t);
+
+        auto start = FindInKernel(startMarker, startMarkerCount, begin, end);
+        if (start != nullptr)
+        {
+            requestsBegin = reinterpret_cast<uintptr_t>(start + startMarkerCount);
+
+            const auto stop = FindInKernel(endMarker, endMarkerCount,
+                requestsBegin, end);
+            if (stop != nullptr)
+                requestsEnd = reinterpret_cast<uintptr_t>(stop);
+
+            NPL_LOG("Kernel has request delimiters: 0x%tx->0x%tx.\r\n",
+                requestsBegin, requestsEnd);
+        }
+    }
+
     void ExecuteKernel()
     {
         NPL_LOG("Loader finished, jumping to kernel. Bye!\r\n");
@@ -294,25 +364,28 @@ namespace Npl
     void GetKernelBases(uint64_t* phys, uint64_t* virt)
     {
         *phys = kernelPhysBase;
-        *virt = kernelBase + kernelSlide;
+        *virt = sl::AlignDown(kernelBase, PageSize) + kernelSlide;
     }
 
     LbpRequest* LbpNextRequest(LbpRequest* current)
     {
         constexpr uint64_t CommonMagic[] = { LIMINE_COMMON_MAGIC };
 
-        sl::NativePtr scan = current;
-        if (current == nullptr)
-            scan = kernelBase + kernelSlide;
-        scan = sl::AlignUp(scan.raw + 1, 8);
+        //kernel requests *might* be smaller than LbpRequest if they only use
+        //a `void*` for the response pointer, which would a request at the end
+        //of the delimited range not being processed, so this accounts for that.
+        constexpr size_t MinRequestSize = offsetof(LbpRequest, response) 
+            + sizeof(void*);
 
-        for (; scan.raw < kernelTop; scan = scan.raw + 8)
+        uintptr_t scan = requestsBegin;
+        if (current != nullptr)
+            scan = reinterpret_cast<uintptr_t>(current) + 8;
+        scan = sl::AlignUp(scan, 8);
+
+        for (; scan + MinRequestSize <= requestsEnd; scan += 8)
         {
-            if (*scan.As<uint64_t>() != CommonMagic[0])
-                continue;
-
-            LbpRequest* req = scan.As<LbpRequest>();
-            if (req->id[1] != CommonMagic[1])
+            LbpRequest* req = reinterpret_cast<LbpRequest*>(scan);
+            if (req->id[0] != CommonMagic[0] || req->id[1] != CommonMagic[1])
                 continue;
 
             return req;

@@ -5,10 +5,11 @@ This is a boot shim for the qemu m68k 'virt' machine, enabling limine protocol k
 ## Changes to Original LBP Specification
 
 - All pointers are now machine-word sized, rather than always 64-bit. This means for 32-bit platforms (m68k) pointers are 32-bits wide. While this was not *necessary*, it is convinient for the kernel and loader when iterating through arrays of pointers, like the memory map.
-- The kernel is still requried to be in the upper 2G of virtual memory, however it's recommended the kernel lives as high as possible.
+- The kernel is still requried to be in the upper 2G of virtual memory, however it's recommended the kernel lives as high as possible as the higher half begins at 2G/-2G/0x8000'0000. The HHDM will be limited in size based on the base of the kernel image (the image is expected to be above the HHDM), so loading the kernel higher allows for more ram in the system. Loading the kernel at -2G will result in the loader panicking as the HHDM is limited to 0 pages.
+- Base revisions up to 2 are supported, including request delimiters.
 - The kernel **must** be a 32-bit elf.
 
-It's also worth noting that LBP requests in the kernel must still be 8-byte aligned. This won't happen naturally with the default m68k ABI, so be sure to do this yourself (with `alignas(8)` or `__attribute__((aligned(8)))`).
+It's also worth noting that LBP requests in the kernel (as well as the base revision tag and request start/end markers) must still be 8-byte aligned. This won't happen naturally with the default m68k ABI, so be sure to do this yourself (with `alignas(8)` or `__attribute__((aligned(8)))`).
 
 ### SMP Feature
 
