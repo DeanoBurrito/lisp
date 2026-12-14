@@ -248,6 +248,9 @@ namespace sl
     constexpr static Elf32_Sword DT_DEBUG = 21;
     constexpr static Elf32_Sword DT_TEXTREL = 22;
     constexpr static Elf32_Sword DT_JMPREL = 23;
+    constexpr static Elf32_Sword DT_FLAGS_1 = 0x6FFF'FFFB;
     constexpr static Elf32_Sword DT_LPROC = 0x7000'0000;
     constexpr static Elf32_Sword DT_HPROC = 0x7FFF'FFFF;
+
+    constexpr static Elf32_Word DF_1_PIE = 0x0800'0000;
 }

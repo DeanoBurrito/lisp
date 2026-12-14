@@ -2,7 +2,7 @@ LOADER_CXX_FLAGS = -Wall -Wextra -fstack-protector-strong -ffreestanding \
 	-std=c++17 -fno-rtti -fno-exceptions -fno-unwind-tables \
 	-fno-asynchronous-unwind-tables -g -fno-pic -fno-pie \
 	-m68040 -I. -I../lib -I../thirdparty \
-	-DNPL_ENABLE_LOGGING
+	-DNPL_ENABLE_LOGGING -DNPL_ENABLE_KASLR
 LOADER_LD_FLAGS = -nostdlib -static --no-dynamic-linker
 
 CXX_SRCS = Main.cpp Loader.cpp Memman.cpp Syslib.cpp Util.cpp

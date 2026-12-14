@@ -36,6 +36,16 @@ You'll also need to run `make bootstrap` to download some dependencies. This can
 
 At this point, you should be ready to execute `make`/`make all` to build the loader. If all goes well, you will find a file at `loader/build/loader-m68k.elf` ready to pass to qemu via the `-kernel` flag.
 
+## Configuration
+
+The loader has limited configuration support, all of which is done via the build system. The available options are listed below:
+
+- `NPL_ENABLE_LOGGING`: any defined value will allow the loader to output over the goldfish tty device while booting. If undefined no logs will be visible. Defined in `loader/Makefile` by default.
+- `NPL_KERNEL_CMDLINE`: allows specifying the command line field of the limine protocol kernel file response. If undefined an empty string (but non-null) string is used.
+- `NPL_INITRD_CMDLINE`: like `KERNEL_CMDLINE` but for the initrd, which is passed as the first/only limine module response.
+- `NPL_ENABLE_KASLR`: defaults to defined (in `loader/Makefile`), allows the loader to apply a random offset to relocable kernels. Has no effect on non-relocatable kernels.
+- `NPL_KASLR_RESERVE`: if defined (not by default) allows specifying the range of the higher half address space that the HHDM is prevented from using; it is reserved for the kernel image and it's slide. If undefined it defaults to 8MiB.
+
 ## Future Plans
 
 - Actually implement support for 8K pages, right now this does nothing.
