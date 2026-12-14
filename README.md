@@ -28,7 +28,7 @@ No flags are currently defined. The default value (if no request is present) is 
 
 ### M68K BootInfo Tags Feature
 
-This is a new feature defined by this project, not found upstream. It allows the kernel to request the location of the boot info tags provided to the bootloader. The tags are placed in reserved memory, will be mapped via the HHDM and the address is provided with the HHDM offset applied. The `size` field of the request includes the terminating tag, and the format is as the standard m68k layout (see https://elixir.bootlin.com/qemu/v9.2.4/source/hw/m68k/bootinfo.h and nearby files).
+This is a new feature defined by this project, not found upstream. It allows the kernel to request the location of the boot info tags provided to the bootloader. The tags are placed in reserved memory, will be mapped via the HHDM and the address is provided with the HHDM offset applied. The `size` field of the request includes the terminating tag, and the format is as the standard m68k layout (see https://elixir.bootlin.com/linux/v7.3.6/source/arch/m68k/include/uapi/asm/bootinfo.h and nearby files).
 
 ```c
 #define LIMINE_M68K_BOOTINFO_REQUEST { LIMINE_COMMON_MAGIC, 0xe40296c0caab9b14, 0xcf204ce756000ff0 }
