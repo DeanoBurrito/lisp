@@ -158,6 +158,24 @@ namespace Npl
 
                 req->response = resp;
             }
+        },
+        {
+            .id = LIMINE_M68K_BOOTINFO_REQUEST,
+            .Handle = [](LbpRequest* req)
+            {
+                uintptr_t base;
+                uintptr_t top;
+                GetBootInfoBounds(&base, &top);
+
+                NPL_LOG("Populating bootinfo response: 0x%tx, 0x%zx bytes.\r\n",
+                    base, top - base);
+                auto resp = new limine_m68k_bootinfo_response();
+                resp->revision = 0;
+                resp->address = reinterpret_cast<void*>(base + HhdmBase);
+                resp->size = top - base;
+
+                req->response = resp;
+            }
         }
     };
 }

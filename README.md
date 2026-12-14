@@ -26,6 +26,26 @@ The following values are added for m68k:
 
 No flags are currently defined. The default value (if no request is present) is `LIMINE_PAGING_MODE_M68K_4K`.
 
+### M68K BootInfo Tags Feature
+
+This is a new feature defined by this project, not found upstream. It allows the kernel to request the location of the boot info tags provided to the bootloader. The tags are placed in reserved memory, will be mapped via the HHDM and the address is provided with the HHDM offset applied. The `size` field of the request includes the terminating tag, and the format is as the standard m68k layout (see https://elixir.bootlin.com/qemu/v9.2.4/source/hw/m68k/bootinfo.h and nearby files).
+
+```c
+#define LIMINE_M68K_BOOTINFO_REQUEST { LIMINE_COMMON_MAGIC, 0xe40296c0caab9b14, 0xcf204ce756000ff0 }
+
+struct limine_m68k_bootinfo_response {
+    uint64_t revision;
+    LIMINE_PTR(void *) address;
+    uint64_t size;
+};
+
+struct limine_m68k_bootinfo_request {
+    uint64_t id[4];
+    uint64_t revision;
+    LIMINE_PTR(struct limine_m68k_bootinfo_response *) response;
+};
+```
+
 ## Usage
 
 Building the shim requires GNU make and a cross compiler targetting `m68k-elf`. Both GCC and clang can be used, clang will need to be passed the `--target=m68k-elf` option.
